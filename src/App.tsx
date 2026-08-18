@@ -132,7 +132,8 @@ export default function App() {
     navBg: isDarkMode ? '#1e1e1e' : '#ffffff',
     cardRelatorioBg: isDarkMode ? '#2c3e50' : '#f8f9fa',
     caixaDiagBg: isDarkMode ? '#34495e' : '#e8f4f8',
-    itemBorder: isDarkMode ? '#333' : '#eee'
+    itemBorder: isDarkMode ? '#333' : '#eee',
+    caixaDiagText: isDarkMode ? '#ecf0f1' : '#2c3e50' // Adicionado para corrigir o erro TypeScript
   };
   
   // --- ESTADOS DE DADOS ---
@@ -214,7 +215,6 @@ export default function App() {
 
   const registrarLimpezaHoje = (idArma: number) => { setArmas(armas.map((a: any) => a.id === idArma ? { ...a, dataUltimaLimpeza: obterDataHoje() } : a)); };
   
-  // NOVA FUNÇÃO: Atualiza a data de limpeza manualmente
   const atualizarDataLimpeza = (idArma: number, novaData: string) => {
     setArmas(armas.map((a: any) => a.id === idArma ? { ...a, dataUltimaLimpeza: novaData } : a));
   };
@@ -386,10 +386,7 @@ export default function App() {
     card: { backgroundColor: theme.cardBg, padding: '16px', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', marginBottom: '20px', color: theme.textMain },
     cardTitle: { marginTop: 0, color: theme.textMain, marginBottom: '15px', borderBottom: `2px solid ${theme.borderColor}`, paddingBottom: '8px' },
     label: { display: 'block', marginBottom: '5px', fontSize: '13px', fontWeight: 'bold', color: theme.textSec },
-    
-    // O pulo do gato: forçando a cor do input explicitamente para evitar o bug do iOS
     input: { width: '100%', padding: '10px', marginBottom: '12px', borderRadius: '8px', border: `1px solid ${theme.borderColor}`, boxSizing: 'border-box', backgroundColor: theme.inputBg, color: theme.inputText, fontSize: '14px' },
-    
     button: { width: '100%', padding: '12px', backgroundColor: '#2980b9', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '15px' },
     btnSecundario: { width: '100%', padding: '10px', backgroundColor: theme.caixaDiagBg, color: theme.textMain, border: `1px solid ${theme.borderColor}`, borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px' },
     list: { listStyleType: 'none', padding: 0, margin: 0 },
@@ -411,23 +408,16 @@ export default function App() {
     <div style={styles.container} className="app-container">
       <style>
         {`
-          /* Força adaptação dos elementos nativos do iOS (como calendário) pro Dark Mode */
           :root { color-scheme: ${isDarkMode ? 'dark' : 'light'}; }
-          
           body, html { background-color: ${theme.bg}; }
 
           @media print {
             @page { margin: 10mm; size: A4 portrait; }
-            
-            /* FORÇA AS CORES CLARAS NA IMPRESSÃO MESMO COM DARK MODE ATIVO */
             body, html { background-color: white !important; color: black !important; margin: 0 !important; padding: 0 !important; }
             * { color: black !important; }
             .no-print { display: none !important; }
-            
             .app-container { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; min-height: auto !important; background-color: white !important; }
-            
             .relatorio-oficial { border: 2px solid #2c3e50 !important; border-radius: 8px !important; padding: 20px !important; width: 100% !important; box-sizing: border-box !important; margin: 0 !important; page-break-inside: avoid; background-color: white !important; }
-            
             table { width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; color: black !important; }
             th, td { border: 1px solid #ccc !important; padding: 8px !important; color: black !important; }
             th { background-color: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -544,7 +534,6 @@ export default function App() {
 
                         <h4 style={{fontSize: '13px', margin: '0 0 10px 0', color: theme.textMain}}>🛠️ Controle de Manutenção</h4>
                         
-                        {/* SEÇÃO DA ÚLTIMA LIMPEZA COM AJUSTE DE DATA */}
                         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.caixaDiagBg, padding: '8px', borderRadius: '4px', fontSize: '12px', marginBottom: '10px'}}>
                           <div style={{display: 'flex', alignItems: 'center', gap: '5px'}}>
                             <strong style={{color: theme.caixaDiagText}}>Limpeza:</strong>
