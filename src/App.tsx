@@ -1,39 +1,43 @@
 import React, { useState, useEffect } from 'react';
 
-const ALVO_PADRAO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23e0e0e0'/%3E%3Ccircle cx='50' cy='50' r='45' fill='white' stroke='black' stroke-width='1'/%3E%3Ccircle cx='50' cy='50' r='35' fill='white' stroke='black' stroke-width='1'/%3E%3Ccircle cx='50' cy='50' r='25' fill='white' stroke='black' stroke-width='1'/%3E%3Ccircle cx='50' cy='50' r='15' fill='black'/%3E%3Ccircle cx='50' cy='50' r='5' fill='none' stroke='white' stroke-width='1'/%3E%3C/svg%3E";
+const ALVO_PADRAO: string = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23e0e0e0'/%3E%3Ccircle cx='50' cy='50' r='45' fill='white' stroke='black' stroke-width='1'/%3E%3Ccircle cx='50' cy='50' r='35' fill='white' stroke='black' stroke-width='1'/%3E%3Ccircle cx='50' cy='50' r='25' fill='white' stroke='black' stroke-width='1'/%3E%3Ccircle cx='50' cy='50' r='15' fill='black'/%3E%3Ccircle cx='50' cy='50' r='5' fill='none' stroke='white' stroke-width='1'/%3E%3C/svg%3E";
 
-const CALIBRES_DISPONIVEIS = [".22 LR", ".380 ACP", "9mm", ".38 SPL", ".357 Mag", ".40 S&W", ".45 ACP", "12 Gauge", "5.56x45mm", ".308 Win"];
+const CALIBRES_DISPONIVEIS: string[] = [".22 LR", ".380 ACP", "9mm", ".38 SPL", ".357 Mag", ".40 S&W", ".45 ACP", "12 Gauge", "5.56x45mm", ".308 Win"];
 
-const formatarData = (dataString) => {
+const formatarData = (dataString: string): string => {
   if (!dataString) return '';
-  const [ano, mes, dia] = dataString.split('-');
+  const partes = dataString.split('-');
+  if (partes.length !== 3) return dataString;
+  const [ano, mes, dia] = partes;
   return `${dia}/${mes}/${ano}`;
 };
 
-const obterDataHoje = () => {
+const obterDataHoje = (): string => {
   const hoje = new Date();
   return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
 };
 
-const obterHoraAtual = () => {
+const obterHoraAtual = (): string => {
   const hoje = new Date();
   return `${String(hoje.getHours()).padStart(2, '0')}:${String(hoje.getMinutes()).padStart(2, '0')}`;
 };
 
-const verificarValidade = (dataValidade) => {
+const verificarValidade = (dataValidade: string) => {
   if (!dataValidade) return { status: 'nulo', cor: '#bdc3c7', texto: 'Não informado' };
-  const diasRestantes = (new Date(dataValidade) - new Date()) / (1000 * 60 * 60 * 24);
+  const diffTime = new Date(dataValidade).getTime() - new Date().getTime();
+  const diasRestantes = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   if (diasRestantes < 0) return { status: 'vencido', cor: '#e74c3c', texto: 'Vencido' };
-  if (diasRestantes <= 90) return { status: 'atencao', cor: '#f39c12', texto: `Vence em ${Math.ceil(diasRestantes)} dias` };
+  if (diasRestantes <= 90) return { status: 'atencao', cor: '#f39c12', texto: `Vence em ${diasRestantes} dias` };
   return { status: 'regular', cor: '#27ae60', texto: 'Regular' };
 };
 
-const comprimirImagem = (file, callback) => {
+const comprimirImagem = (file: File, callback: (base64: string) => void) => {
   const reader = new FileReader();
   reader.readAsDataURL(file);
-  reader.onload = (event) => {
+  reader.onload = (event: ProgressEvent<FileReader>) => {
+    if (!event.target?.result) return;
     const img = new Image();
-    img.src = event.target.result;
+    img.src = event.target.result as string;
     img.onload = () => {
       const canvas = document.createElement('canvas');
       const MAX_WIDTH = 800; 
@@ -42,21 +46,28 @@ const comprimirImagem = (file, callback) => {
       canvas.width = img.width * scaleSize;
       canvas.height = img.height * scaleSize;
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      callback(canvas.toDataURL('image/jpeg', 0.7)); 
-    }
-  }
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(canvas.toDataURL('image/jpeg', 0.7)); 
+      }
+    };
+  };
 };
 
-const avaliarMetricasTiro = (marcacoes) => {
-  if (marcacoes.length === 0) return { precisao: 0, dispersao: 0, diagnostico: "Nenhum tiro no alvo." };
+interface Marcacao {
+  x: number;
+  y: number;
+}
+
+const avaliarMetricasTiro = (marcacoes: Marcacao[]) => {
+  if (marcacoes.length === 0) return { precisao: "0", dispersao: 0, diagnostico: "Nenhum tiro no alvo." };
   
-  const xMedio = marcacoes.reduce((acc, val) => acc + val.x, 0) / marcacoes.length;
-  const yMedio = marcacoes.reduce((acc, val) => acc + val.y, 0) / marcacoes.length;
-  const dispersao = marcacoes.reduce((acc, val) => acc + Math.sqrt(Math.pow(val.x - xMedio, 2) + Math.pow(val.y - yMedio, 2)), 0) / marcacoes.length;
+  const xMedio = marcacoes.reduce((acc: number, val: Marcacao) => acc + val.x, 0) / marcacoes.length;
+  const yMedio = marcacoes.reduce((acc: number, val: Marcacao) => acc + val.y, 0) / marcacoes.length;
+  const dispersao = marcacoes.reduce((acc: number, val: Marcacao) => acc + Math.sqrt(Math.pow(val.x - xMedio, 2) + Math.pow(val.y - yMedio, 2)), 0) / marcacoes.length;
   
   let pontuacaoTotal = 0;
-  marcacoes.forEach(m => {
+  marcacoes.forEach((m: Marcacao) => {
     const distCentro = Math.sqrt(Math.pow(m.x - 0.5, 2) + Math.pow(m.y - 0.5, 2));
     pontuacaoTotal += Math.max(0, 100 - (distCentro / 0.5 * 100)); 
   });
@@ -83,23 +94,29 @@ const avaliarMetricasTiro = (marcacoes) => {
   return { precisao: precisaoScore, dispersao: dispersao, diagnostico };
 };
 
-const RenderizarAlvo = ({ imagem, marcacoes, onTargetClick }) => (
+interface RenderizarAlvoProps {
+  imagem: string;
+  marcacoes: Marcacao[];
+  onTargetClick?: (e: React.MouseEvent<HTMLImageElement>) => void;
+}
+
+const RenderizarAlvo: React.FC<RenderizarAlvoProps> = ({ imagem, marcacoes, onTargetClick }) => (
   <div style={{ position: 'relative', width: '100%', border: '1px solid #ddd', borderRadius: '4px', overflow: 'hidden' }}>
     <img src={imagem} alt="Alvo" onClick={onTargetClick} style={{ width: '100%', display: 'block', backgroundColor: '#fff', cursor: onTargetClick ? 'crosshair' : 'default' }} />
-    {marcacoes.map((m, i) => (
+    {marcacoes.map((m: Marcacao, i: number) => (
       <div key={i} style={{ position: 'absolute', left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: '12px', height: '12px', backgroundColor: 'rgba(231,76,60,0.9)', border: '2px solid white', borderRadius: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none' }} />
     ))}
   </div>
 );
 
 export default function App() {
-  const [telaAtual, setTelaAtual] = useState('arsenal');
+  const [telaAtual, setTelaAtual] = useState<string>('arsenal');
   
   const [perfil, setPerfil] = useState(() => {
     const saved = localStorage.getItem('logbook_perfil');
     return saved ? JSON.parse(saved) : { nome: 'Fernando Evangelista', cr: '', validadeCr: '' };
   });
-  const [editandoPerfil, setEditandoPerfil] = useState(false);
+  const [editandoPerfil, setEditandoPerfil] = useState<boolean>(false);
   
   const [armas, setArmas] = useState(() => {
     const saved = localStorage.getItem('logbook_armas');
@@ -121,46 +138,44 @@ export default function App() {
   useEffect(() => { localStorage.setItem('logbook_sessoes', JSON.stringify(historicoSessoes)); }, [historicoSessoes]);
   useEffect(() => { localStorage.setItem('logbook_hab', JSON.stringify(relatoriosHabSalvos)); }, [relatoriosHabSalvos]);
   
-  const [filtroHabInicio, setFiltroHabInicio] = useState('');
-  const [filtroHabFim, setFiltroHabFim] = useState('');
+  const [filtroHabInicio, setFiltroHabInicio] = useState<string>('');
+  const [filtroHabFim, setFiltroHabFim] = useState<string>('');
   
-  const [novaArma, setNovaArma] = useState({ marca: '', modelo: '', calibre: '9mm', foto: null, dataCompra: '', orgao: 'Sigma', craf: '', validadeCraf: '', gt: '', validadeGt: '', dataUltimaLimpeza: '', historicoManutencao: [] });
-  const [armaEmEdicao, setArmaEmEdicao] = useState(null);
-  const [armaExpandida, setArmaExpandida] = useState(null); 
-  const [mostrarCamposAvancados, setMostrarCamposAvancados] = useState(false);
+  const [novaArma, setNovaArma] = useState<any>({ marca: '', modelo: '', calibre: '9mm', foto: null, dataCompra: '', orgao: 'Sigma', craf: '', validadeCraf: '', gt: '', validadeGt: '', dataUltimaLimpeza: '', historicoManutencao: [] });
+  const [armaEmEdicao, setArmaEmEdicao] = useState<number | null>(null);
+  const [armaExpandida, setArmaExpandida] = useState<number | null>(null); 
+  const [mostrarCamposAvancados, setMostrarCamposAvancados] = useState<boolean>(false);
   
-  const [dataNovaManutencao, setDataNovaManutencao] = useState(obterDataHoje());
-  const [descNovaManutencao, setDescNovaManutencao] = useState('');
+  const [dataNovaManutencao, setDataNovaManutencao] = useState<string>(obterDataHoje());
+  const [descNovaManutencao, setDescNovaManutencao] = useState<string>('');
 
-  // --- ESTADOS DO TREINO ---
-  const [sessaoEmEdicaoId, setSessaoEmEdicaoId] = useState(null); // NOVO: Controla se estamos editando uma sessão
-  const [dataTreino, setDataTreino] = useState(obterDataHoje());
-  const [horaTreino, setHoraTreino] = useState(obterHoraAtual());
-  const [armaSelecionada, setArmaSelecionada] = useState('');
-  const [qtdTiros, setQtdTiros] = useState('');
-  const [tipoMunicao, setTipoMunicao] = useState('Original');
-  const [ehHabitualidade, setEhHabitualidade] = useState(true);
-  const [imagemAlvo, setImagemAlvo] = useState(ALVO_PADRAO);
-  const [marcacoes, setMarcacoes] = useState([]);
+  const [sessaoEmEdicaoId, setSessaoEmEdicaoId] = useState<number | null>(null);
+  const [dataTreino, setDataTreino] = useState<string>(obterDataHoje());
+  const [horaTreino, setHoraTreino] = useState<string>(obterHoraAtual());
+  const [armaSelecionada, setArmaSelecionada] = useState<string>('');
+  const [qtdTiros, setQtdTiros] = useState<string>('');
+  const [tipoMunicao, setTipoMunicao] = useState<string>('Original');
+  const [ehHabitualidade, setEhHabitualidade] = useState<boolean>(true);
+  const [imagemAlvo, setImagemAlvo] = useState<string>(ALVO_PADRAO);
+  const [marcacoes, setMarcacoes] = useState<Marcacao[]>([]);
 
-  const [sessaoExpandida, setSessaoExpandida] = useState(null);
-  const [filtroArma, setFiltroArma] = useState('');
-  const [filtroDataInicio, setFiltroDataInicio] = useState('');
-  const [filtroDataFim, setFiltroDataFim] = useState('');
-  const [modoComparacao, setModoComparacao] = useState(false);
-  const [sessoesParaComparar, setSessoesParaComparar] = useState([]);
+  const [sessaoExpandida, setSessaoExpandida] = useState<number | null>(null);
+  const [filtroArma, setFiltroArma] = useState<string>('');
+  const [filtroDataInicio, setFiltroDataInicio] = useState<string>('');
+  const [filtroDataFim, setFiltroDataFim] = useState<string>('');
+  const [modoComparacao, setModoComparacao] = useState<boolean>(false);
+  const [sessoesParaComparar, setSessoesParaComparar] = useState<any[]>([]);
 
-  // --- FUNÇÕES ARSENAL ---
-  const lidarComFotoArma = (e) => { 
-    const file = e.target.files[0]; 
-    if(file) { comprimirImagem(file, (imagemBase64) => { setNovaArma({...novaArma, foto: imagemBase64}); }); }
+  const lidarComFotoArma = (e: React.ChangeEvent<HTMLInputElement>) => { 
+    const file = e.target.files?.[0]; 
+    if(file) { comprimirImagem(file, (imagemBase64: string) => { setNovaArma({...novaArma, foto: imagemBase64}); }); }
   };
 
-  const salvarArma = (e) => { 
+  const salvarArma = (e: React.FormEvent) => { 
     e.preventDefault(); 
     if (!novaArma.marca || !novaArma.modelo) return;
     if (armaEmEdicao) {
-      setArmas(armas.map(a => a.id === armaEmEdicao ? { ...novaArma, id: armaEmEdicao } : a));
+      setArmas(armas.map((a: any) => a.id === armaEmEdicao ? { ...novaArma, id: armaEmEdicao } : a));
       setArmaEmEdicao(null);
     } else {
       setArmas([...armas, { ...novaArma, id: Date.now() }]); 
@@ -169,41 +184,45 @@ export default function App() {
     setMostrarCamposAvancados(false);
   };
   
-  const editarArma = (arma) => { setNovaArma(arma); setArmaEmEdicao(arma.id); setMostrarCamposAvancados(true); };
-  const excluirArma = (id) => { if (window.confirm("Apagar arma do acervo? Os treinos associados a ela permanecerão no logbook.")) setArmas(armas.filter(a => a.id !== id)); };
+  const editarArma = (arma: any) => { setNovaArma(arma); setArmaEmEdicao(arma.id); setMostrarCamposAvancados(true); };
+  const excluirArma = (id: number) => { if (window.confirm("Apagar arma do acervo? Os treinos associados a ela permanecerão no logbook.")) setArmas(armas.filter((a: any) => a.id !== id)); };
 
-  const registrarLimpezaHoje = (idArma) => { setArmas(armas.map(a => a.id === idArma ? { ...a, dataUltimaLimpeza: obterDataHoje() } : a)); };
-  const adicionarManutencao = (idArma) => {
+  const registrarLimpezaHoje = (idArma: number) => { setArmas(armas.map((a: any) => a.id === idArma ? { ...a, dataUltimaLimpeza: obterDataHoje() } : a)); };
+  const adicionarManutencao = (idArma: number) => {
     if(!descNovaManutencao) return;
-    setArmas(armas.map(a => a.id === idArma ? { ...a, historicoManutencao: [{ id: Date.now(), data: dataNovaManutencao, descricao: descNovaManutencao }, ...a.historicoManutencao] } : a));
+    setArmas(armas.map((a: any) => {
+      if (a.id === idArma) {
+        return { ...a, historicoManutencao: [{ id: Date.now(), data: dataNovaManutencao, descricao: descNovaManutencao }, ...a.historicoManutencao] };
+      }
+      return a;
+    }));
     setDescNovaManutencao('');
   };
-  const removerManutencao = (idArma, idManutencao) => { setArmas(armas.map(a => a.id === idArma ? { ...a, historicoManutencao: a.historicoManutencao.filter(m => m.id !== idManutencao) } : a)); };
+  const removerManutencao = (idArma: number, idManutencao: number) => { setArmas(armas.map((a: any) => a.id === idArma ? { ...a, historicoManutencao: a.historicoManutencao.filter((m: any) => m.id !== idManutencao) } : a)); };
 
-  // --- FUNÇÕES TREINO ---
-  const lidarComUploadAlvo = (e) => { 
-    const file = e.target.files[0]; 
-    if(file){ comprimirImagem(file, (imagemBase64) => { setImagemAlvo(imagemBase64); }); } 
+  const lidarComUploadAlvo = (e: React.ChangeEvent<HTMLInputElement>) => { 
+    const file = e.target.files?.[0]; 
+    if(file){ comprimirImagem(file, (imagemBase64: string) => { setImagemAlvo(imagemBase64); }); } 
     else { setImagemAlvo(ALVO_PADRAO); }
     setMarcacoes([]); 
   };
 
-  const marcarTiro = (e) => { 
+  const marcarTiro = (e: React.MouseEvent<HTMLImageElement>) => { 
     if (!qtdTiros || marcacoes.length >= parseInt(qtdTiros)) return alert(`Limite de marcação atingido. O treino tem ${qtdTiros || 0} disparos.`);
-    const rect = e.target.getBoundingClientRect(); 
+    const rect = e.currentTarget.getBoundingClientRect(); 
     setMarcacoes([...marcacoes, { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height }]); 
   };
 
   const finalizarSessao = () => {
     if (!armaSelecionada || !qtdTiros) return alert("Selecione uma arma e defina a quantidade de tiros.");
-    const armaUsada = armas.find(a => a.id.toString() === armaSelecionada);
+    const armaUsada = armas.find((a: any) => a.id.toString() === armaSelecionada);
     if (!armaUsada) return alert("Arma inválida selecionada.");
 
     const metricas = avaliarMetricasTiro(marcacoes);
-    const taxaPapel = qtdTiros > 0 ? parseFloat(((marcacoes.length / qtdTiros) * 100).toFixed(0)) : 0;
+    const taxaPapel = qtdTiros ? parseFloat(((marcacoes.length / parseInt(qtdTiros)) * 100).toFixed(0)) : 0;
 
     const novaSessao = {
-      id: sessaoEmEdicaoId ? sessaoEmEdicaoId : Date.now(), // Mantém o ID se for edição
+      id: sessaoEmEdicaoId ? sessaoEmEdicaoId : Date.now(), 
       data: dataTreino, hora: horaTreino, armaId: armaUsada.id, 
       armaNome: `${armaUsada.marca} ${armaUsada.modelo}`, calibre: armaUsada.calibre,
       tirosDeclarados: qtdTiros, tirosNoAlvo: marcacoes.length, municao: tipoMunicao, habitualidade: ehHabitualidade,
@@ -212,10 +231,8 @@ export default function App() {
     };
 
     if (sessaoEmEdicaoId) {
-      // Atualiza a sessão existente
-      setHistoricoSessoes(historicoSessoes.map(s => s.id === sessaoEmEdicaoId ? novaSessao : s));
+      setHistoricoSessoes(historicoSessoes.map((s: any) => s.id === sessaoEmEdicaoId ? novaSessao : s));
     } else {
-      // Cria nova sessão
       setHistoricoSessoes([novaSessao, ...historicoSessoes]);
     }
 
@@ -240,8 +257,7 @@ export default function App() {
     setTelaAtual('relatorios');
   };
 
-  // --- FUNÇÕES DO LOGBOOK (EDITAR E APAGAR) ---
-  const editarSessao = (sessao) => {
+  const editarSessao = (sessao: any) => {
     setDataTreino(sessao.data);
     setHoraTreino(sessao.hora || obterHoraAtual());
     setArmaSelecionada(sessao.armaId.toString());
@@ -252,26 +268,25 @@ export default function App() {
     setMarcacoes(sessao.marcacoesSalvas || []);
     setSessaoEmEdicaoId(sessao.id);
     setSessaoExpandida(null);
-    setTelaAtual('treino'); // Redireciona para a aba de treino
+    setTelaAtual('treino'); 
   };
 
-  const excluirSessao = (id) => {
+  const excluirSessao = (id: number) => {
     if (window.confirm("Tem certeza que deseja apagar este treino permanentemente?")) {
-      setHistoricoSessoes(historicoSessoes.filter(s => s.id !== id));
+      setHistoricoSessoes(historicoSessoes.filter((s: any) => s.id !== id));
     }
   };
 
-  // --- FUNÇÕES COMPARAÇÃO ---
-  const sessoesFiltradas = historicoSessoes.filter(sessao => {
+  const sessoesFiltradas = historicoSessoes.filter((sessao: any) => {
     if (filtroArma && sessao.armaId.toString() !== filtroArma) return false;
     if (filtroDataInicio && sessao.data < filtroDataInicio) return false;
     if (filtroDataFim && sessao.data > filtroDataFim) return false;
     return true;
   });
 
-  const toggleComparacao = (sessao) => {
-    if (sessoesParaComparar.find(s => s.id === sessao.id)) {
-      setSessoesParaComparar(sessoesParaComparar.filter(s => s.id !== sessao.id));
+  const toggleComparacao = (sessao: any) => {
+    if (sessoesParaComparar.find((s: any) => s.id === sessao.id)) {
+      setSessoesParaComparar(sessoesParaComparar.filter((s: any) => s.id !== sessao.id));
     } else {
       if (sessoesParaComparar.length < 2) setSessoesParaComparar([...sessoesParaComparar, sessao]);
       else alert("Selecione apenas 2 sessões para comparar.");
@@ -280,24 +295,23 @@ export default function App() {
 
   const calcularEvolucao = () => {
     if (sessoesParaComparar.length !== 2) return null;
-    const ordenadas = [...sessoesParaComparar].sort((a, b) => new Date(`${a.data}T${a.hora || '00:00'}`) - new Date(`${b.data}T${b.hora || '00:00'}`));
+    const ordenadas = [...sessoesParaComparar].sort((a: any, b: any) => new Date(`${a.data}T${a.hora || '00:00'}`).getTime() - new Date(`${b.data}T${b.hora || '00:00'}`).getTime());
     const sessaoAntiga = ordenadas[0];
     const sessaoNova = ordenadas[1];
     
-    const diffPrecisao = (sessaoNova.precisaoScore - sessaoAntiga.precisaoScore).toFixed(1);
+    const diffPrecisao = (Number(sessaoNova.precisaoScore) - Number(sessaoAntiga.precisaoScore)).toFixed(1);
     const diffDispersao = (sessaoAntiga.dispersaoIndex - sessaoNova.dispersaoIndex);
     
-    if (diffPrecisao > 3 || diffDispersao > 0.05) {
+    if (Number(diffPrecisao) > 3 || diffDispersao > 0.05) {
       return (<div style={{...styles.caixaEvolucao, backgroundColor: '#d4edda', color: '#155724', borderColor: '#c3e6cb'}}>📈 <strong>Evolução Real!</strong> Agrupamento mais fechado. Score subiu em {diffPrecisao}%.</div>);
     }
-    if (diffPrecisao < -3 || diffDispersao < -0.05) {
-      return (<div style={{...styles.caixaEvolucao, backgroundColor: '#f8d7da', color: '#721c24', borderColor: '#f5c6cb'}}>📉 <strong>Regressão detectada:</strong> Dispersão aumentou. Score caiu {Math.abs(diffPrecisao)}%.</div>);
+    if (Number(diffPrecisao) < -3 || diffDispersao < -0.05) {
+      return (<div style={{...styles.caixaEvolucao, backgroundColor: '#f8d7da', color: '#721c24', borderColor: '#f5c6cb'}}>📉 <strong>Regressão detectada:</strong> Dispersão aumentou. Score caiu {Math.abs(Number(diffPrecisao))}%.</div>);
     }
     return <div style={{...styles.caixaEvolucao, backgroundColor: '#e2e3e5', color: '#383d41', borderColor: '#d6d8db'}}>⚖️ <strong>Desempenho Mantido:</strong> Sem variações significativas.</div>;
   };
 
-  // --- FUNÇÕES DA HABITUALIDADE E EXPORTAÇÃO ---
-  const sessoesHabitualidade = historicoSessoes.filter(s => {
+  const sessoesHabitualidade = historicoSessoes.filter((s: any) => {
     if (!s.habitualidade) return false;
     if (filtroHabInicio && s.data < filtroHabInicio) return false;
     if (filtroHabFim && s.data > filtroHabFim) return false;
@@ -311,7 +325,7 @@ export default function App() {
     alert("Período de relatório salvo com sucesso!");
   };
 
-  const carregarRelatorioSalvo = (relatorio) => {
+  const carregarRelatorioSalvo = (relatorio: any) => {
     setFiltroHabInicio(relatorio.inicio);
     setFiltroHabFim(relatorio.fim);
   };
@@ -319,7 +333,7 @@ export default function App() {
   const exportarCSV = () => {
     let csvContent = "\uFEFF"; 
     csvContent += "Data;Hora;Arma;Calibre;Munição;Tiros;Score Precisão\n";
-    sessoesHabitualidade.forEach(s => {
+    sessoesHabitualidade.forEach((s: any) => {
       csvContent += `${formatarData(s.data)};${s.hora};${s.armaNome};${s.calibre};${s.municao};${s.tirosDeclarados};${s.precisaoScore}%\n`;
     });
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -351,7 +365,6 @@ export default function App() {
 
       <h2 style={styles.header} className="no-print">🎯 Logbook de Tiro</h2>
 
-      {/* --- ABA 1: ARSENAL --- */}
       {telaAtual === 'arsenal' && (
         <div className="no-print">
           <form onSubmit={salvarArma} style={styles.card}>
@@ -396,11 +409,11 @@ export default function App() {
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Meu Acervo</h3>
             <ul style={styles.list}>
-              {armas.map((a) => {
-                const sessoesDaArma = historicoSessoes.filter(s => s.armaId === a.id);
-                const disparosOriginal = sessoesDaArma.filter(s => s.municao === 'Original').reduce((acc, s) => acc + parseInt(s.tirosDeclarados), 0);
-                const disparosRecarregada = sessoesDaArma.filter(s => s.municao === 'Recarregada').reduce((acc, s) => acc + parseInt(s.tirosDeclarados), 0);
-                const disparosDryFire = sessoesDaArma.filter(s => s.municao === 'Dry Fire').reduce((acc, s) => acc + parseInt(s.tirosDeclarados), 0);
+              {armas.map((a: any) => {
+                const sessoesDaArma = historicoSessoes.filter((s: any) => s.armaId === a.id);
+                const disparosOriginal = sessoesDaArma.filter((s: any) => s.municao === 'Original').reduce((acc: number, s: any) => acc + parseInt(s.tirosDeclarados), 0);
+                const disparosRecarregada = sessoesDaArma.filter((s: any) => s.municao === 'Recarregada').reduce((acc: number, s: any) => acc + parseInt(s.tirosDeclarados), 0);
+                const disparosDryFire = sessoesDaArma.filter((s: any) => s.municao === 'Dry Fire').reduce((acc: number, s: any) => acc + parseInt(s.tirosDeclarados), 0);
                 const disparosTotais = disparosOriginal + disparosRecarregada + disparosDryFire;
 
                 const statusCraf = verificarValidade(a.validadeCraf);
@@ -408,6 +421,7 @@ export default function App() {
 
                 return (
                   <li key={a.id} style={{...styles.listItem, flexDirection: 'column', alignItems: 'flex-start', border: '1px solid #eee', padding: '10px', borderRadius: '8px', marginBottom: '10px'}}>
+                    
                     <div style={{display: 'flex', justifyContent: 'space-between', width: '100%', cursor: 'pointer'}} onClick={() => setArmaExpandida(armaExpandida === a.id ? null : a.id)}>
                       <div style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
                         {a.foto && <img src={a.foto} alt="Arma" style={{width: '45px', height: '45px', borderRadius: '4px', objectFit: 'cover'}} />}
@@ -419,7 +433,7 @@ export default function App() {
                           </div>
                         </div>
                       </div>
-                      <div onClick={(e) => e.stopPropagation()}>
+                      <div onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                         <button type="button" onClick={() => editarArma(a)} style={styles.btnAcao}>✏️</button>
                         <button type="button" onClick={() => excluirArma(a.id)} style={styles.btnAcao}>🗑️</button>
                       </div>
@@ -459,7 +473,7 @@ export default function App() {
 
                         {a.historicoManutencao.length > 0 && (
                           <ul style={{listStyle: 'none', padding: 0, margin: 0, fontSize: '12px'}}>
-                            {a.historicoManutencao.map(man => (
+                            {a.historicoManutencao.map((man: any) => (
                               <li key={man.id} style={{display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #eee', padding: '4px 0'}}>
                                 <span><strong>{formatarData(man.data)}:</strong> {man.descricao}</span>
                                 <button onClick={() => removerManutencao(a.id, man.id)} style={{background: 'none', border: 'none', color: '#e74c3c', cursor: 'pointer'}}>x</button>
@@ -470,14 +484,13 @@ export default function App() {
                       </div>
                     )}
                   </li>
-                )
+                );
               })}
             </ul>
           </div>
         </div>
       )}
 
-      {/* --- ABA 2: TREINO (AGORA SUPORTA EDIÇÃO DE TREINOS ANTIGOS) --- */}
       {telaAtual === 'treino' && (
         <div className="no-print" style={styles.card}>
           <h3 style={styles.cardTitle}>{sessaoEmEdicaoId ? 'Editar Treino Salvo' : 'Registrar Sessão'}</h3>
@@ -496,7 +509,7 @@ export default function App() {
           <label style={styles.label}>Arma Utilizada:</label>
           <select style={styles.input} value={armaSelecionada} onChange={(e) => setArmaSelecionada(e.target.value)}>
             <option value="">Selecione...</option>
-            {armas.map(a => <option key={a.id} value={a.id}>{a.marca} {a.modelo}</option>)}
+            {armas.map((a: any) => <option key={a.id} value={a.id}>{a.marca} {a.modelo}</option>)}
           </select>
 
           <div style={{display: 'flex', gap: '10px'}}>
@@ -532,7 +545,6 @@ export default function App() {
         </div>
       )}
 
-      {/* --- ABA 3: RELATÓRIOS --- */}
       {telaAtual === 'relatorios' && (
         <div className="no-print">
           <div style={styles.card}>
@@ -543,7 +555,7 @@ export default function App() {
             </div>
             <select style={styles.input} value={filtroArma} onChange={e => setFiltroArma(e.target.value)}>
               <option value="">Todas as armas</option>
-              {armas.map(a => <option key={a.id} value={a.id}>{a.marca} {a.modelo}</option>)}
+              {armas.map((a: any) => <option key={a.id} value={a.id}>{a.marca} {a.modelo}</option>)}
             </select>
             
             <button onClick={() => { setModoComparacao(!modoComparacao); setSessoesParaComparar([]); }} style={{...styles.button, backgroundColor: modoComparacao ? '#e74c3c' : '#8e44ad', marginTop: 0}}>
@@ -555,14 +567,14 @@ export default function App() {
             <div style={styles.card}>
               <h3 style={styles.cardTitle}>Evolução / Comparativo</h3>
               <div style={{display: 'flex', gap: '10px', marginBottom: '15px'}}>
-                {[0, 1].map(i => (
+                {sessoesParaComparar.map((sessaoComp: any, i: number) => (
                   <div key={i} style={{flex: 1, backgroundColor: '#f9f9f9', padding: '10px', borderRadius: '8px', border: '1px solid #ddd'}}>
-                    <div style={{fontSize: '12px', fontWeight: 'bold', marginBottom: '2px', textAlign: 'center'}}>{formatarData(sessoesParaComparar[i].data)}</div>
-                    <div style={{fontSize: '10px', color: '#666', textAlign: 'center', marginBottom: '5px'}}>{sessoesParaComparar[i].hora}</div>
-                    <div style={{fontSize: '11px', textAlign: 'center', marginBottom: '10px'}}>{sessoesParaComparar[i].armaNome}</div>
-                    <RenderizarAlvo imagem={sessoesParaComparar[i].imagemOriginal} marcacoes={sessoesParaComparar[i].marcacoesSalvas} />
+                    <div style={{fontSize: '12px', fontWeight: 'bold', marginBottom: '2px', textAlign: 'center'}}>{formatarData(sessaoComp.data)}</div>
+                    <div style={{fontSize: '10px', color: '#666', textAlign: 'center', marginBottom: '5px'}}>{sessaoComp.hora}</div>
+                    <div style={{fontSize: '11px', textAlign: 'center', marginBottom: '10px'}}>{sessaoComp.armaNome}</div>
+                    <RenderizarAlvo imagem={sessaoComp.imagemOriginal} marcacoes={sessaoComp.marcacoesSalvas} />
                     <div style={{fontSize: '12px', marginTop: '10px', textAlign: 'center', backgroundColor: '#ecf0f1', padding: '5px', borderRadius: '4px'}}>
-                      <strong>Score:</strong> {sessoesParaComparar[i].precisaoScore}%
+                      <strong>Score:</strong> {sessaoComp.precisaoScore}%
                     </div>
                   </div>
                 ))}
@@ -574,10 +586,10 @@ export default function App() {
           <div style={styles.card}>
             <h3 style={styles.cardTitle}>Sessões Salvas {modoComparacao && '(Selecione 2)'}</h3>
             {sessoesFiltradas.length === 0 ? <p>Nenhum treino encontrado.</p> : (
-              sessoesFiltradas.map((sessao) => (
+              sessoesFiltradas.map((sessao: any) => (
                 <div 
                   key={sessao.id} 
-                  style={{...styles.cardRelatorio, border: (modoComparacao && sessoesParaComparar.find(s=>s.id===sessao.id)) ? '2px solid #8e44ad' : '1px solid #e9ecef', cursor: 'pointer'}}
+                  style={{...styles.cardRelatorio, border: (modoComparacao && sessoesParaComparar.find((s: any) => s.id === sessao.id)) ? '2px solid #8e44ad' : '1px solid #e9ecef', cursor: 'pointer'}}
                   onClick={() => {
                     if(modoComparacao) toggleComparacao(sessao);
                     else setSessaoExpandida(sessaoExpandida === sessao.id ? null : sessao.id);
@@ -597,7 +609,7 @@ export default function App() {
 
                   <div style={styles.caixaDiagnostico}>
                     <div style={{marginBottom: '5px'}}>
-                       <strong style={{color: sessao.precisaoScore > 80 ? '#27ae60' : (sessao.precisaoScore < 50 ? '#e74c3c' : '#f39c12')}}>
+                       <strong style={{color: Number(sessao.precisaoScore) > 80 ? '#27ae60' : (Number(sessao.precisaoScore) < 50 ? '#e74c3c' : '#f39c12')}}>
                           Score de Precisão: {sessao.precisaoScore}%
                        </strong>
                     </div>
@@ -609,10 +621,9 @@ export default function App() {
                       <strong style={{display: 'block', marginBottom: '10px', fontSize: '13px'}}>Alvo Registrado:</strong>
                       <RenderizarAlvo imagem={sessao.imagemOriginal} marcacoes={sessao.marcacoesSalvas} />
                       
-                      {/* BOTÕES DE EDIÇÃO E EXCLUSÃO AQUI */}
                       <div style={{display: 'flex', gap: '10px', marginTop: '15px'}}>
-                        <button onClick={(e) => { e.stopPropagation(); editarSessao(sessao); }} style={{...styles.btnSecundario, flex: 1}}>✏️ Editar Treino</button>
-                        <button onClick={(e) => { e.stopPropagation(); excluirSessao(sessao.id); }} style={{...styles.button, backgroundColor: '#e74c3c', flex: 1, padding: '10px', marginTop: 0}}>🗑️ Apagar</button>
+                        <button onClick={(e: React.MouseEvent) => { e.stopPropagation(); editarSessao(sessao); }} style={{...styles.btnSecundario, flex: 1}}>✏️ Editar Treino</button>
+                        <button onClick={(e: React.MouseEvent) => { e.stopPropagation(); excluirSessao(sessao.id); }} style={{...styles.button, backgroundColor: '#e74c3c', flex: 1, padding: '10px', marginTop: 0}}>🗑️ Apagar</button>
                       </div>
 
                     </div>
@@ -624,7 +635,6 @@ export default function App() {
         </div>
       )}
 
-      {/* --- ABA 4: PERFIL CAC & HABITUALIDADE --- */}
       {telaAtual === 'cac' && (
         <div>
           <div className="no-print" style={styles.card}>
@@ -670,7 +680,7 @@ export default function App() {
             {relatoriosHabSalvos.length > 0 && (
               <div style={{backgroundColor: '#e8f4f8', padding: '10px', borderRadius: '8px', marginBottom: '15px'}}>
                 <h4 style={{margin: '0 0 10px 0', fontSize: '12px', color: '#2980b9'}}>📂 Relatórios Antigos Salvos</h4>
-                {relatoriosHabSalvos.map(rel => (
+                {relatoriosHabSalvos.map((rel: any) => (
                   <div key={rel.id} onClick={() => carregarRelatorioSalvo(rel)} style={{display: 'flex', justifyContent: 'space-between', padding: '6px', borderBottom: '1px solid #cce3ec', cursor: 'pointer', fontSize: '12px'}}>
                     <span><strong>{formatarData(rel.inicio)}</strong> até <strong>{formatarData(rel.fim)}</strong></span>
                     <span style={{color: '#7f8c8d'}}>Gerado em: {formatarData(rel.criacao)}</span>
@@ -698,9 +708,9 @@ export default function App() {
               </thead>
               <tbody>
                 {sessoesHabitualidade.length === 0 ? (
-                  <tr><td colSpan="3" style={{border: '1px solid #ccc', padding: '8px', textAlign: 'center'}}>Nenhum treino registrado neste período.</td></tr>
+                  <tr><td colSpan={3} style={{border: '1px solid #ccc', padding: '8px', textAlign: 'center'}}>Nenhum treino registrado neste período.</td></tr>
                 ) : (
-                  sessoesHabitualidade.map(s => (
+                  sessoesHabitualidade.map((s: any) => (
                     <tr key={s.id}>
                       <td style={{border: '1px solid #ccc', padding: '8px', textAlign: 'center'}}>{formatarData(s.data)}</td>
                       <td style={{border: '1px solid #ccc', padding: '8px'}}>{s.armaNome} ({s.calibre})</td>
@@ -732,7 +742,7 @@ export default function App() {
   );
 }
 
-const styles = {
+const styles: { [key: string]: React.CSSProperties } = {
   container: { fontFamily: 'system-ui, sans-serif', padding: '16px', paddingBottom: '80px', maxWidth: '400px', margin: '0 auto', backgroundColor: '#f4f4f9', minHeight: '100vh', position: 'relative' },
   header: { textAlign: 'center', color: '#2c3e50', marginBottom: '20px' },
   card: { backgroundColor: 'white', padding: '16px', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', marginBottom: '20px' },
