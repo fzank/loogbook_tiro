@@ -31,6 +31,29 @@ const verificarValidade = (dataValidade: string) => {
   return { status: 'regular', cor: '#27ae60', texto: 'Regular' };
 };
 
+// --- MOTOR DE SAFE STORAGE (BLINDAGEM PARA O iOS) ---
+const loadData = (key: string, defaultData: any) => {
+  try {
+    const item = localStorage.getItem(key);
+    return item ? JSON.parse(item) : defaultData;
+  } catch (error) {
+    console.warn(`Aviso: Não foi possível ler ${key} do armazenamento local.`, error);
+    return defaultData;
+  }
+};
+
+const saveData = (key: string, data: any) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch (error: any) {
+    console.error(`Erro crítico ao salvar ${key}:`, error);
+    if (error.name === 'QuotaExceededError' || error.message.includes('QuotaExceeded')) {
+      alert("⚠️ A memória local do seu navegador está cheia! Apague alguns treinos muito antigos com fotos para liberar espaço e conseguir salvar novos dados.");
+    }
+  }
+};
+
+// --- COMPRESSÃO AGRESSIVA (Para caber na cota do iPhone) ---
 const comprimirImagem = (file: File, callback: (base64: string) => void) => {
   const reader = new FileReader();
   reader.readAsDataURL(file);
@@ -40,7 +63,7 @@ const comprimirImagem = (file: File, callback: (base64: string) => void) => {
     img.src = event.target.result as string;
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      const MAX_WIDTH = 800; 
+      const MAX_WIDTH = 600; // Reduzido de 800 para 600 (Economiza muito espaço)
       let scaleSize = 1;
       if (img.width > MAX_WIDTH) { scaleSize = MAX_WIDTH / img.width; }
       canvas.width = img.width * scaleSize;
@@ -48,7 +71,7 @@ const comprimirImagem = (file: File, callback: (base64: string) => void) => {
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        callback(canvas.toDataURL('image/jpeg', 0.7)); 
+        callback(canvas.toDataURL('image/jpeg', 0.6)); // Qualidade reduzida para 60%
       }
     };
   };
@@ -112,13 +135,21 @@ const RenderizarAlvo: React.FC<RenderizarAlvoProps> = ({ imagem, marcacoes, onTa
 export default function App() {
   const [telaAtual, setTelaAtual] = useState<string>('arsenal');
   
-  // --- TEMA E DARK MODE ---
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem('logbook_darkmode');
-    return saved ? JSON.parse(saved) : false;
-  });
+  // --- TEMA E DARK MODE (Usando Safe Storage) ---
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => loadData('logbook_darkmode', false));
 
-  useEffect(() => { localStorage.setItem('logbook_darkmode', JSON.stringify(isDarkMode)); }, [isDarkMode]);
+  // --- ESTADOS DE DADOS (Usando Safe Storage) ---
+  const [perfil, setPerfil] = useState(() => loadData('logbook_perfil', { nome: 'Fernando Evangelista', cr: '', validadeCr: '' }));
+  const [armas, setArmas] = useState(() => loadData('logbook_armas', [{ id: 1, marca: 'Taurus', modelo: 'THc', calibre: '9mm', foto: null, dataCompra: '', orgao: 'Sigma', craf: '', validadeCraf: '', gt: '', validadeGt: '', dataUltimaLimpeza: '', historicoManutencao: [] }]));
+  const [historicoSessoes, setHistoricoSessoes] = useState(() => loadData('logbook_sessoes', []));
+  const [relatoriosHabSalvos, setRelatoriosHabSalvos] = useState(() => loadData('logbook_hab', []));
+
+  // --- EFEITOS DE SALVAMENTO SEGURO ---
+  useEffect(() => { saveData('logbook_darkmode', isDarkMode); }, [isDarkMode]);
+  useEffect(() => { saveData('logbook_perfil', perfil); }, [perfil]);
+  useEffect(() => { saveData('logbook_armas', armas); }, [armas]);
+  useEffect(() => { saveData('logbook_sessoes', historicoSessoes); }, [historicoSessoes]);
+  useEffect(() => { saveData('logbook_hab', relatoriosHabSalvos); }, [relatoriosHabSalvos]);
 
   // Definição dinâmica das cores baseada no tema
   const theme = {
@@ -133,35 +164,10 @@ export default function App() {
     cardRelatorioBg: isDarkMode ? '#2c3e50' : '#f8f9fa',
     caixaDiagBg: isDarkMode ? '#34495e' : '#e8f4f8',
     itemBorder: isDarkMode ? '#333' : '#eee',
-    caixaDiagText: isDarkMode ? '#ecf0f1' : '#2c3e50' // Adicionado para corrigir o erro TypeScript
+    caixaDiagText: isDarkMode ? '#ecf0f1' : '#2c3e50' 
   };
   
-  // --- ESTADOS DE DADOS ---
-  const [perfil, setPerfil] = useState(() => {
-    const saved = localStorage.getItem('logbook_perfil');
-    return saved ? JSON.parse(saved) : { nome: 'Fernando Evangelista', cr: '', validadeCr: '' };
-  });
   const [editandoPerfil, setEditandoPerfil] = useState<boolean>(false);
-  
-  const [armas, setArmas] = useState(() => {
-    const saved = localStorage.getItem('logbook_armas');
-    return saved ? JSON.parse(saved) : [{ id: 1, marca: 'Taurus', modelo: 'THc', calibre: '9mm', foto: null, dataCompra: '', orgao: 'Sigma', craf: '', validadeCraf: '', gt: '', validadeGt: '', dataUltimaLimpeza: '', historicoManutencao: [] }];
-  });
-
-  const [historicoSessoes, setHistoricoSessoes] = useState(() => {
-    const saved = localStorage.getItem('logbook_sessoes');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [relatoriosHabSalvos, setRelatoriosHabSalvos] = useState(() => {
-    const saved = localStorage.getItem('logbook_hab');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  useEffect(() => { localStorage.setItem('logbook_perfil', JSON.stringify(perfil)); }, [perfil]);
-  useEffect(() => { localStorage.setItem('logbook_armas', JSON.stringify(armas)); }, [armas]);
-  useEffect(() => { localStorage.setItem('logbook_sessoes', JSON.stringify(historicoSessoes)); }, [historicoSessoes]);
-  useEffect(() => { localStorage.setItem('logbook_hab', JSON.stringify(relatoriosHabSalvos)); }, [relatoriosHabSalvos]);
   
   const [filtroHabInicio, setFiltroHabInicio] = useState<string>('');
   const [filtroHabFim, setFiltroHabFim] = useState<string>('');
@@ -379,7 +385,7 @@ export default function App() {
     document.body.removeChild(link);
   };
 
-  // --- ESTILOS DINÂMICOS (APLICANDO O TEMA) ---
+  // --- ESTILOS DINÂMICOS ---
   const styles: { [key: string]: React.CSSProperties } = {
     container: { fontFamily: 'system-ui, sans-serif', padding: '16px', paddingBottom: '80px', maxWidth: '400px', margin: '0 auto', backgroundColor: theme.bg, color: theme.textMain, minHeight: '100vh', position: 'relative' },
     header: { textAlign: 'center', color: theme.textMain, marginBottom: '20px' },
@@ -628,7 +634,7 @@ export default function App() {
         </div>
       )}
 
-      {/* --- ABA 3: RELATÓRIOS --- */}
+      {/* --- ABA 3: RELATÓRIOS E COMPARAÇÕES --- */}
       {telaAtual === 'relatorios' && (
         <div className="no-print">
           <div style={styles.card}>
@@ -719,7 +725,7 @@ export default function App() {
         </div>
       )}
 
-      {/* --- ABA 4: PERFIL CAC --- */}
+      {/* --- ABA 4: PERFIL CAC & HABITUALIDADE --- */}
       {telaAtual === 'cac' && (
         <div>
           <div className="no-print" style={styles.card}>
